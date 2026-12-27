@@ -40,9 +40,9 @@ npm run dev        # http://localhost:3000
 
 ## Pulsuz yerləşdirmə (Vercel + Neon)
 
-1. [Neon](https://neon.tech)-da baza yaradın.
-2. `.env`-də `DATABASE_URL` (pooler) və `DIRECT_URL` (birbaşa) yazıb `npm run setup` işlədin.
-3. Repozitoriyanı Vercel-ə qoşun, `DATABASE_URL` və `NEXT_PUBLIC_SITE_URL` əlavə edin.
+1. Vercel-də **Add New → Project** ilə bu repozitoriyanı seçin.
+2. Layihənin **Storage** bölməsində Neon (pulsuz plan) bazası yaradıb qoşun. `DATABASE_URL` özü əlavə olunur.
+3. Yenidən deploy edin. Cədvəllər və demo məlumatları `vercel-build` əmri ilə avtomatik yaranır.
 
 Arxitektura və qərarların səbəbləri: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 

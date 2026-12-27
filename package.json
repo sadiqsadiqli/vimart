@@ -20,7 +20,8 @@
     "db:seed": "tsx prisma/seed/index.ts",
     "db:studio": "prisma studio",
     "setup": "prisma generate && prisma migrate deploy && tsx prisma/seed/index.ts",
-    "images": "tsx scripts/build-images.ts"
+    "images": "tsx scripts/build-images.ts",
+    "vercel-build": "npm run setup && next build"
   },
   "dependencies": {
     "@fontsource-variable/geologica": "^6.0.1",

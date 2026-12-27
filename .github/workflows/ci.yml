@@ -1,0 +1,26 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: vimart, POSTGRES_PASSWORD: vimart, POSTGRES_DB: vimart }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U vimart" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vimart:vimart@localhost:5432/vimart
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

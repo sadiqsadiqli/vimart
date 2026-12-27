@@ -1,0 +1,626 @@
+// =============================================================================
+// VIMART: verilənlər bazası sxemi (PostgreSQL)
+//
+// Əsas qaydalar:
+//  1. Bütün məbləğlər QƏPİKLƏ, tam ədəd (Int) kimi saxlanılır: 12,50 ₼ = 1250.
+//  2. Sifariş "snapshot"dır: məhsulun adı, qiyməti və ünvan sifariş anında
+//     kopyalanır, sonrakı dəyişikliklər köhnə sifarişə təsir etmir.
+//  3. Satılan vahid həmişə ProductVariant-dır. Variantsız məhsulun da bir
+//     varianti olur. Qiymət və stok yalnız orada saxlanılır.
+//  4. Əsas dil azərbaycancadır (cədvəlin öz sahələri), ru/en isə
+//     *Translation cədvəllərindədir.
+//  5. CHECK məhdudiyyətləri (stok >= 0, reytinq 1-5 və s.) Prisma-da ifadə
+//     olunmur, ona görə migration.sql faylının sonundadır.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ----------------------------------------------------------------------------
+// Enum-lar
+// ----------------------------------------------------------------------------
+
+enum Role {
+  CUSTOMER // Müştəri
+  COURIER // Kuryer
+  MANAGER // Menecer
+  ADMIN // Admin
+}
+
+/// Əsas dil (az) cədvəllərin öz sahələrindədir, burada yalnız əlavə dillərdir.
+enum TranslationLocale {
+  ru
+  en
+}
+
+enum RegionType {
+  CITY // Şəhər
+  DISTRICT // Rayon
+  CITY_DISTRICT // Şəhərin daxili rayonu (məs. Bakı, Nəsimi)
+}
+
+/// Çatdırılma tarifi zonadan asılıdır.
+enum DeliveryZone {
+  BAKU
+  NAKHCHIVAN
+  REGIONS
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING // Gözləmədə
+  PREPARING // Hazırlanır
+  WITH_COURIER // Kuryerdə
+  DELIVERED // Çatdırıldı
+  CANCELLED // Ləğv edildi
+}
+
+enum DeliveryMethod {
+  STANDARD
+  EXPRESS
+}
+
+enum PaymentMethod {
+  ONLINE_CARD
+  CASH_ON_DELIVERY
+  CARD_ON_DELIVERY
+}
+
+/// MOCK demo şlüzüdür. Digərləri eyni interfeysin gələcək adapterləridir.
+enum PaymentProvider {
+  MOCK
+  OFFLINE
+  KAPITAL_BANK
+  EPOINT
+  PAYRIFF
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum StockMovementType {
+  RESTOCK // Anbara mədaxil
+  SALE // Satış
+  CANCEL_RETURN // Ləğv olunan sifarişdən qayıdış
+  ADJUSTMENT // Əl ilə düzəliş
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ----------------------------------------------------------------------------
+// İstifadəçi və giriş (Auth.js ilə uyğun)
+// ----------------------------------------------------------------------------
+
+model User {
+  id               String    @id @default(cuid())
+  name             String?
+  email            String?   @unique
+  emailVerified    DateTime?
+  /// E.164 formatı: +994XXXXXXXXX
+  phone            String?   @unique
+  phoneVerified    DateTime?
+  image            String?
+  role             Role      @default(CUSTOMER)
+  isActive         Boolean   @default(true)
+  /// Defolt ünvan burada saxlanılır ki, istifadəçidə ikisi ola bilməsin.
+  defaultAddressId String?   @unique
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  defaultAddress Address?             @relation("DefaultAddress", fields: [defaultAddressId], references: [id], onDelete: SetNull)
+  addresses      Address[]            @relation("UserAddresses")
+  accounts       Account[]
+  sessions       Session[]
+  cart           Cart?
+  orders         Order[]              @relation("CustomerOrders")
+  deliveries     Order[]              @relation("CourierOrders")
+  reviews        Review[]
+  statusChanges  OrderStatusHistory[]
+  stockMovements StockMovement[]
+
+  @@index([role])
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  sessionToken String   @id
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+/// SMS kodu. Kodun özü yox, yalnız heşi saxlanılır.
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+// ----------------------------------------------------------------------------
+// Region və ünvan
+// ----------------------------------------------------------------------------
+
+/// Azərbaycanın şəhər və rayonları. Bakının daxili rayonları parentId ilə bağlıdır.
+model Region {
+  id        String       @id @default(cuid())
+  slug      String       @unique
+  name      String
+  type      RegionType
+  zone      DeliveryZone
+  parentId  String?
+  sortOrder Int          @default(0)
+  isActive  Boolean      @default(true)
+
+  parent    Region?   @relation("RegionTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Region[]  @relation("RegionTree")
+  addresses Address[]
+  orders    Order[]
+
+  @@index([parentId, sortOrder])
+  @@index([zone])
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  regionId   String
+  /// Məs. "Ev", "İş"
+  label      String?
+  fullName   String
+  phone      String
+  /// Qəsəbə və ya kənd
+  settlement String?
+  street     String
+  building   String?
+  apartment  String?
+  /// Kuryer üçün oriyentir
+  landmark   String?
+  postalCode String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User   @relation("UserAddresses", fields: [userId], references: [id], onDelete: Cascade)
+  region     Region @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  defaultFor User?  @relation("DefaultAddress")
+
+  @@index([userId])
+  @@index([regionId])
+}
+
+/// Zona və üsul üzrə çatdırılma tarifi. Cütlük yoxdursa, həmin üsul o zonada təklif olunmur.
+model DeliveryRate {
+  id        String         @id @default(cuid())
+  zone      DeliveryZone
+  method    DeliveryMethod
+  price     Int
+  /// Bu məbləğdən yuxarı sifarişdə çatdırılma pulsuzdur (qəpik)
+  freeFrom  Int?
+  minHours  Int
+  maxHours  Int
+  isActive  Boolean        @default(true)
+  updatedAt DateTime       @updatedAt
+
+  @@unique([zone, method])
+}
+
+// ----------------------------------------------------------------------------
+// Kataloq
+// ----------------------------------------------------------------------------
+
+/// Rekursiv kateqoriya ağacı.
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  icon        String?
+  imageUrl    String?
+  parentId    String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent       Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[]            @relation("CategoryTree")
+  products     Product[]
+  translations CategoryTranslation[]
+
+  @@index([parentId, sortOrder])
+}
+
+model CategoryTranslation {
+  categoryId  String
+  locale      TranslationLocale
+  name        String
+  description String?
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, locale])
+}
+
+model Brand {
+  id       String  @id @default(cuid())
+  slug     String  @unique
+  name     String  @unique
+  logoUrl  String?
+  isActive Boolean @default(true)
+
+  products Product[]
+}
+
+model Product {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  name           String
+  description    String
+  categoryId     String
+  brandId        String?
+  status         ProductStatus @default(DRAFT)
+  /// Texniki göstəricilər: [{ "label": "Çəki", "value": "1 kq" }]
+  specs          Json          @default("[]")
+  /// Normallaşdırılmış axtarış mətni (ə→e, ş→s ...). Bax: src/lib/search-text.ts
+  searchText     String        @default("")
+  seoTitle       String?
+  seoDescription String?
+
+  // Siyahı səhifələrini sürətləndirən sahələr. Variant, rəy və ya sifariş
+  // dəyişəndə eyni tranzaksiyada yenilənir.
+  minPrice    Int      @default(0)
+  inStock     Boolean  @default(false)
+  hasDiscount Boolean  @default(false)
+  ratingAvg   Decimal  @default(0) @db.Decimal(3, 2)
+  ratingCount Int      @default(0)
+  soldCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category     Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand        Brand?               @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  variants     ProductVariant[]
+  images       ProductImage[]
+  reviews      Review[]
+  translations ProductTranslation[]
+
+  @@index([categoryId, status, minPrice])
+  @@index([brandId, status])
+  @@index([status, soldCount(sort: Desc)])
+  @@index([status, hasDiscount])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+model ProductTranslation {
+  productId      String
+  locale         TranslationLocale
+  name           String
+  description    String
+  seoTitle       String?
+  seoDescription String?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, locale])
+}
+
+/// Satılan konkret vahid: rəng, ölçü və çəkinin kombinasiyası.
+model ProductVariant {
+  id             String   @id @default(cuid())
+  productId      String
+  sku            String   @unique
+  barcode        String?  @unique
+  color          String?
+  /// Məs. #1D4ED8, rəng seçimi düyməsi üçün
+  colorHex       String?
+  size           String?
+  weightGrams    Int?
+  /// Satış qiyməti (qəpik)
+  price          Int
+  /// Endirimdən əvvəlki qiymət (qəpik). Endirim yoxdursa null.
+  compareAtPrice Int?
+  stock          Int      @default(0)
+  lowStockAt     Int      @default(5)
+  position       Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images         ProductImage[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
+
+  @@index([productId, position])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  /// Doludursa, şəkil yalnız həmin varianta aiddir
+  variantId String?
+  url       String
+  alt       String
+  position  Int     @default(0)
+
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([productId, position])
+  @@index([variantId])
+}
+
+/// Stokun hər dəyişikliyi burada izlənir.
+model StockMovement {
+  id         String            @id @default(cuid())
+  variantId  String
+  type       StockMovementType
+  /// Mədaxil müsbət, məxaric mənfi
+  quantity   Int
+  stockAfter Int
+  orderId    String?
+  actorId    String?
+  note       String?
+  createdAt  DateTime          @default(now())
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  order   Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  actor   User?          @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([variantId, createdAt])
+  @@index([orderId])
+}
+
+// ----------------------------------------------------------------------------
+// Səbət
+// ----------------------------------------------------------------------------
+
+/// Səbət ya istifadəçiyə, ya da qonağa (httpOnly cookie-dəki token) məxsusdur.
+/// Qiymət burada saxlanılmır, həmişə variantdan oxunur.
+model Cart {
+  id         String    @id @default(cuid())
+  userId     String?   @unique
+  guestToken String?   @unique
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user  User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@index([expiresAt])
+}
+
+model CartItem {
+  cartId    String
+  variantId String
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@id([cartId, variantId])
+  @@index([variantId])
+}
+
+// ----------------------------------------------------------------------------
+// Sifariş və ödəniş
+// ----------------------------------------------------------------------------
+
+model Order {
+  id             String      @id @default(cuid())
+  /// Müştəriyə göstərilən nömrə, məs. VM-1001
+  number         Int         @unique @default(autoincrement())
+  /// Qonaq sifarişini izləmək üçün təxmin edilə bilməyən açar
+  accessToken    String      @unique @default(uuid())
+  /// Düyməyə iki dəfə basılanda ikinci sifariş yaranmasın
+  idempotencyKey String      @unique
+  /// null: qonaq sifarişi
+  userId         String?
+  courierId      String?
+  status         OrderStatus @default(PENDING)
+
+  // Əlaqə və ünvan (snapshot)
+  customerName  String
+  customerPhone String
+  customerEmail String?
+  regionId      String
+  regionName    String
+  addressLine   String
+  landmark      String?
+  note          String?
+
+  // Çatdırılma
+  deliveryMethod DeliveryMethod
+  deliveryFrom   DateTime?
+  deliveryTo     DateTime?
+  paymentMethod  PaymentMethod
+
+  // Məbləğlər (qəpik)
+  subtotal    Int
+  deliveryFee Int
+  discount    Int    @default(0)
+  total       Int
+  currency    String @default("AZN") @db.Char(3)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+
+  user           User?                @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
+  courier        User?                @relation("CourierOrders", fields: [courierId], references: [id], onDelete: SetNull)
+  region         Region               @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  items          OrderItem[]
+  payments       Payment[]
+  history        OrderStatusHistory[]
+  stockMovements StockMovement[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([courierId, status])
+  @@index([status, createdAt])
+  @@index([regionId])
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  /// Variant silinsə belə, sifariş sətri qalır
+  variantId    String?
+  productName  String
+  variantLabel String?
+  sku          String
+  imageUrl     String?
+  unitPrice    Int
+  quantity     Int
+  lineTotal    Int
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  review  Review?
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(cuid())
+  orderId    String
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  actorId    String?
+  note       String?
+  createdAt  DateTime     @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([actorId])
+}
+
+/// Bir sifarişin bir neçə ödəniş cəhdi ola bilər.
+/// Kart nömrəsi və CVV heç vaxt bazaya yazılmır.
+model Payment {
+  id            String          @id @default(cuid())
+  orderId       String
+  provider      PaymentProvider
+  method        PaymentMethod
+  status        PaymentStatus   @default(PENDING)
+  amount        Int
+  currency      String          @default("AZN") @db.Char(3)
+  /// Şlüzün verdiyi əməliyyat nömrəsi
+  providerRef   String?
+  failureReason String?
+  paidAt        DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  order  Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  events PaymentEvent[]
+
+  @@unique([provider, providerRef])
+  @@index([orderId])
+  @@index([status, createdAt])
+}
+
+/// Gələn webhook-lar. Unikal açar eyni bildirişin iki dəfə işlənməsinin qarşısını alır.
+model PaymentEvent {
+  id              String          @id @default(cuid())
+  paymentId       String?
+  provider        PaymentProvider
+  providerEventId String
+  type            String
+  payload         Json
+  processedAt     DateTime?
+  createdAt       DateTime        @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, providerEventId])
+  @@index([paymentId])
+}
+
+// ----------------------------------------------------------------------------
+// Rəylər
+// ----------------------------------------------------------------------------
+
+model Review {
+  id          String       @id @default(cuid())
+  productId   String
+  userId      String
+  /// Doludursa, "Təsdiqlənmiş alış" nişanı göstərilir
+  orderItemId String?      @unique
+  rating      Int
+  title       String?
+  comment     String?
+  status      ReviewStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, userId])
+  @@index([productId, status, createdAt])
+  @@index([userId])
+}

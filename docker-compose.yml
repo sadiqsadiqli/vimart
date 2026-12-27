@@ -1,0 +1,16 @@
+# Yalnız lokal inkişaf üçün
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vimart
+      POSTGRES_PASSWORD: vimart
+      POSTGRES_DB: vimart
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["vimart-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vimart"]
+      interval: 5s
+      retries: 10
+volumes:
+  vimart-db:

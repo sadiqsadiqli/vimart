@@ -324,6 +324,7 @@ model Product {
   // dəyişəndə eyni tranzaksiyada yenilənir.
   minPrice    Int      @default(0)
   inStock     Boolean  @default(false)
+  /// Kartda görünən (ən ucuz) variantda endirim var
   hasDiscount Boolean  @default(false)
   ratingAvg   Decimal  @default(0) @db.Decimal(3, 2)
   ratingCount Int      @default(0)

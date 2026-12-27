@@ -13,13 +13,15 @@ export function SiteHeader({ categories }: { categories: CategoryNode[] }) {
         <MobileCategoryMenu categories={categories} />
         <Logo className="text-primary" />
         <DesktopCategoryMenu categories={categories} />
-        <SearchForm id="axtaris-masaustu" className="hidden flex-1 lg:flex" />
+        <SearchForm id="axtaris-masaustu" className="hidden flex-1 lg:block" />
         <nav aria-label="Hesab və səbət" className="ml-auto flex lg:gap-1">
           <HeaderLink href="/hesab" label="Hesabım" icon={<UserRound aria-hidden />} />
           <HeaderLink href="/sebet" label="Səbət" icon={<ShoppingCart aria-hidden />} />
         </nav>
       </div>
-      <SearchForm id="axtaris-mobil" className="container-page pb-3 lg:hidden" />
+      <div className="container-page pb-3 lg:hidden">
+        <SearchForm id="axtaris-mobil" />
+      </div>
     </header>
   );
 }

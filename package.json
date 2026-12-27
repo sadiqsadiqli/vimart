@@ -19,7 +19,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed/index.ts",
     "db:studio": "prisma studio",
-    "setup": "prisma generate && prisma migrate deploy && tsx prisma/seed/index.ts"
+    "setup": "prisma generate && prisma migrate deploy && tsx prisma/seed/index.ts",
+    "images": "tsx scripts/build-images.ts"
   },
   "dependencies": {
     "@fontsource-variable/geologica": "^6.0.1",

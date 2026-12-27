@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { ProductDrawing } from "@/components/illustrations/products";
+import { ProductImage } from "@/components/product/product-image";
 import { Button } from "@/components/ui/button";
 import { site } from "@/config/site";
 import { formatAzn } from "@/lib/money";
-import type { ShelfProduct } from "@/lib/shelf";
+import type { ProductCardData } from "@/features/catalog/queries";
+import { keepUnits } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
 /** Hero: sloqan və altında mağaza rəfi. Qiymətlər rəf etiketlərində göstərilir. */
-export function Hero({ products }: { products: ShelfProduct[] }) {
+export function Hero({ products }: { products: ProductCardData[] }) {
   return (
     <section className="on-dark overflow-hidden bg-primary text-primary-foreground">
       <div className="container-page grid gap-6 pt-10 pb-8 lg:grid-cols-[1fr_22rem] lg:items-end lg:pt-16 lg:pb-10">
@@ -28,7 +29,7 @@ export function Hero({ products }: { products: ShelfProduct[] }) {
   );
 }
 
-function Shelf({ products }: { products: ShelfProduct[] }) {
+function Shelf({ products }: { products: ProductCardData[] }) {
   return (
     <ul
       aria-label="Rəfdəki məhsullar"
@@ -36,8 +37,8 @@ function Shelf({ products }: { products: ShelfProduct[] }) {
     >
       {products.map((product) => (
         <li key={product.slug} className="min-w-40 flex-1 snap-start">
-          <Link href={`/kateqoriya/${product.categorySlug}`} className="flex h-full flex-col -outline-offset-4">
-            <ProductDrawing slug={product.slug} className="mx-auto h-36 lg:h-40" />
+          <Link href={`/mehsul/${product.slug}`} className="flex h-full flex-col -outline-offset-4">
+            <ProductImage src={product.image} alt="" sizes="9rem" eager className="mx-auto h-36 w-auto lg:h-40" />
             {/* Rəfin qabaq kənarı: yanaşı sətirlər birləşib fasiləsiz xətt yaradır */}
             <span className="block h-3 bg-shelf" />
             <span className="flex flex-1 bg-primary-deep px-1.5 pb-6">
@@ -51,7 +52,7 @@ function Shelf({ products }: { products: ShelfProduct[] }) {
 }
 
 /** Endirimli məhsulun etiketi sarı, adi məhsulunku ağdır. */
-function PriceLabel({ name, price, oldPrice, isFrom }: ShelfProduct) {
+function PriceLabel({ name, price, oldPrice, isFrom }: ProductCardData) {
   return (
     <span
       className={cn(
@@ -59,7 +60,7 @@ function PriceLabel({ name, price, oldPrice, isFrom }: ShelfProduct) {
         oldPrice ? "bg-accent" : "bg-background",
       )}
     >
-      <span className="line-clamp-2 min-h-[2.5em] text-sm leading-tight">{name.replace(/(\d) (?=\p{L})/gu, "$1\u00a0")}</span>
+      <span className="line-clamp-2 min-h-[2.5em] text-sm leading-tight">{keepUnits(name)}</span>
       <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
         <span className="text-xl font-extrabold tracking-tight">{formatAzn(price)}{isFrom && <span className="text-sm font-semibold tracking-normal">-dan</span>}</span>
         {oldPrice && (

@@ -10,7 +10,7 @@
 
 - [x] **Mərhələ 1:** arxitektura, verilənlər bazası, demo məlumatları
 - [x] **Mərhələ 2:** dizayn sistemi, header, footer, hero
-- [ ] **Mərhələ 3:** kataloq, filtrlər, axtarış, məhsul səhifəsi
+- [x] **Mərhələ 3:** kataloq, filtrlər, axtarış, məhsul səhifəsi
 - [ ] **Mərhələ 4:** səbət, sifariş, demo ödəniş və webhook
 - [ ] **Mərhələ 5:** admin panel, stok, sifariş statusları
 
@@ -34,6 +34,7 @@ npm run dev        # http://localhost:3000
 | --- | --- |
 | `npm test` | Vahid testləri |
 | `npm run typecheck` | TypeScript yoxlaması |
+| `npm run images` | `scripts/product-art.ts`-dən məhsul rəsmlərini yenidən yaradır |
 | `npm run db:studio` | Bazaya brauzerdən baxış |
 | `npm run db:seed` | Demo məlumatlarını yeniləyir (təkrar işə salmaq olar) |
 

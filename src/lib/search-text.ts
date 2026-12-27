@@ -17,3 +17,8 @@ export function normalizeSearch(text: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
+
+/** "Kənd südü 3,2%" → "kend-sudu-3-2" */
+export function slugify(text: string): string {
+  return normalizeSearch(text).replace(/ /g, "-");
+}

@@ -17,7 +17,7 @@ export function MobileCategoryMenu({ categories }: { categories: CategoryNode[] 
           <Menu aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent title="Kateqoriyalar">
+      <SheetContent title="Kateqoriyalar" closeLabel="Menyunu bağla">
         <nav aria-label="Kateqoriyalar" className="py-2">
           {categories.map((category) => (
             <details key={category.id} className="group border-b last:border-0">

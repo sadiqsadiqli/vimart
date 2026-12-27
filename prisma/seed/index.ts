@@ -1,13 +1,13 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
-import { normalizeSearch } from "../../src/lib/search-text";
+import { productImageFiles } from "../../src/lib/product-images";
+import { summarizeVariants } from "../../src/lib/product-summary";
+import { normalizeSearch, slugify } from "../../src/lib/search-text";
 import { categories, products } from "./catalog";
 import { regions } from "./regions";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
-
-const slugify = (text: string) => normalizeSearch(text).replace(/ /g, "-");
 
 /** Təkrar işə salmaq təhlükəsizdir: mövcud sətirlər yenilənir, stok sıfırlanmır. */
 async function main() {
@@ -105,7 +105,7 @@ async function seedProducts(categoryIds: Map<string, string>) {
       brandId: brand.id,
       status: "ACTIVE" as const,
       specs: Object.entries(item.specs).map(([label, value]) => ({ label, value })),
-      searchText: normalizeSearch(`${item.name} ${item.brand} ${item.category}`),
+      searchText: normalizeSearch(`${item.name} ${item.brand} ${item.category} ${item.keywords ?? ""}`),
       soldCount: item.sold ?? 0,
     };
 
@@ -136,11 +136,18 @@ async function seedProducts(categoryIds: Map<string, string>) {
       const variants = await tx.productVariant.findMany({ where: { productId: product.id, isActive: true } });
       await tx.product.update({
         where: { id: product.id },
-        data: {
-          minPrice: Math.min(...variants.map((v) => v.price)),
-          inStock: variants.some((v) => v.stock > 0),
-          hasDiscount: variants.some((v) => v.compareAtPrice !== null),
-        },
+        data: summarizeVariants(variants),
+      });
+
+      // Şəkil rəngin ilk variantına bağlanır, eyni rəngli digər ölçülər də onu göstərir
+      const firstOfColor = [...variants]
+        .sort((a, b) => a.position - b.position)
+        .filter((v, i, all) => all.findIndex((other) => other.color === v.color) === i);
+      await tx.productImage.deleteMany({ where: { productId: product.id } });
+      await tx.productImage.createMany({
+        data: firstOfColor
+          .flatMap((v) => productImageFiles(slug, item.name, v.color ?? undefined).map(({ url, alt }) => ({ url, alt, variantId: v.color ? v.id : null })))
+          .map((image, position) => ({ ...image, productId: product.id, position })),
       });
     });
   }

@@ -12,14 +12,15 @@ vimart/
 │   ├── schema.prisma
 │   ├── migrations/
 │   └── seed/                    # regionlar, demo kataloq, demo istifadəçilər
-├── public/products/             # (M3) demo məhsul şəkilləri
+├── public/products/             # demo məhsul şəkilləri (npm run images)
 ├── src/
 │   ├── app/
 │   │   ├── (shop)/              # mağaza: header və footer olan səhifələr
 │   │   │   ├── page.tsx                  # ana səhifə
-│   │   │   ├── kateqoriya/[slug]/        # (M3) kataloq və filtrlər
-│   │   │   ├── mehsul/[slug]/            # (M3) məhsul səhifəsi
-│   │   │   ├── axtaris/                  # (M3) hazırda yer tutucu
+│   │   │   ├── kateqoriya/[slug]/        # kataloq və filtrlər
+│   │   │   ├── kataloq/                  # bütün məhsullar və endirimlər
+│   │   │   ├── mehsul/[slug]/            # məhsul səhifəsi
+│   │   │   ├── axtaris/                  # axtarış nəticələri
 │   │   │   ├── sebet/                    # (M4) hazırda yer tutucu
 │   │   │   ├── sifaris/                  # (M4) rəsmiləşdirmə və izləmə
 │   │   │   └── hesab/                    # (M4) profil, ünvanlar, sifarişlər
@@ -28,15 +29,17 @@ vimart/
 │   │   ├── kuryer/              # (M5) kuryerin sifarişləri
 │   │   └── api/
 │   │       ├── health/
+│   │       ├── search/                   # axtarış təklifləri
 │   │       ├── auth/                     # (M4)
 │   │       └── payments/webhook/[provider]/  # (M4)
 │   ├── components/
 │   │   ├── ui/                  # Shadcn/UI
 │   │   ├── layout/              # header, footer, menyu, müəllif qeydi
 │   │   ├── home/                # hero və ana səhifə blokları
-│   │   └── illustrations/       # məhsulların 2D rəsmləri (SVG)
+│   │   ├── catalog/             # filtrlər, sıralama, siyahı
+│   │   └── product/             # kart, qiymət etiketi, qalereya
 │   ├── config/site.ts           # ad, sloqan, müəllif
-│   ├── features/                # (M3+) hər sahə öz sorğu, action və komponentləri ilə
+│   ├── features/                # hər sahənin öz sorğu və qaydaları (catalog hazırdır)
 │   │   ├── catalog/  cart/  checkout/  orders/  reviews/  admin/
 │   │   └── payments/            # PaymentProvider interfeysi + adapterlər
 │   ├── lib/                     # db, pul, axtarış mətni
@@ -113,3 +116,11 @@ Rənglər `src/app/globals.css` faylında, Shadcn/UI adları ilə saxlanılır.
 - **Şrift:** Geologica. `ə` və `₼` daxil olmaqla bütün lazımi işarələr var, fayl layihənin özündən yüklənir.
 - **Fərqləndirici element:** mağaza rəfi və rəf etiketi. Ağ etiket adi qiymət, sarı etiket endirimdir.
 - Yeni Shadcn komponenti: `npx shadcn@latest add <ad>` (`components.json` hazırdır).
+
+## Kataloq və axtarış
+
+- **Filtrlər ünvandadır** (`?min=5&brend=ilme&stok=1`). Link paylaşmaq və "geri" düyməsi işləyir, yanlış dəyərlər Zod ilə atılır.
+- **Axtarış** `src/features/catalog/search.ts` faylındadır. Mətn normallaşdırılır (`şəkərsiz` → `sekersiz`), sonra hər söz üçün hərfi uyğunluq və ya `pg_trgm` oxşarlığı yoxlanır. "sokalad" yazan "Fındıqlı şokolad" tapır.
+- **Meilisearch-ə keçid:** yalnız `searchProductIds()` əvəzlənir, o, uyğunluq sırası ilə məhsul id-ləri qaytarır.
+- **Hesablanmış sahələr** (`minPrice`, `hasDiscount`, `inStock`) `summarizeVariants()` ilə yenilənir.
+- **SEO:** hər səhifədə canonical, `Product` və `BreadcrumbList` işarələməsi, `sitemap.xml`. Demo olduğu üçün sayt `noindex`-dir və nümunə rəylər `aggregateRating` kimi verilmir.

@@ -10,7 +10,7 @@ export const SheetTrigger = Dialog.Trigger;
 export const SheetClose = Dialog.Close;
 
 /** Soldan açılan panel (mobil menyu). Fokus və Esc düyməsini Radix idarə edir. */
-export function SheetContent({ title, children }: { title: string; children: ReactNode }) {
+export function SheetContent({ title, closeLabel, children }: { title: string; closeLabel: string; children: ReactNode }) {
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-primary-deep/60" />
@@ -21,7 +21,7 @@ export function SheetContent({ title, children }: { title: string; children: Rea
         <div className="flex items-center justify-between border-b py-2 pr-2 pl-4">
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
           <Dialog.Close asChild>
-            <Button variant="ghost" size="icon" aria-label="Menyunu bağla">
+            <Button variant="ghost" size="icon" aria-label={closeLabel}>
               <X aria-hidden />
             </Button>
           </Dialog.Close>

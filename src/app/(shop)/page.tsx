@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { CategoryOverview } from "@/components/home/category-overview";
+import { CategoryCarousel } from "@/components/home/category-carousel";
 import { Hero } from "@/components/home/hero";
+import { ProductCarousel } from "@/components/product/product-carousel";
 import { site } from "@/config/site";
-import { getCategoryTree } from "@/lib/categories";
-import { getShelfProducts } from "@/lib/shelf";
+import { getBestSellers, getDailyDeals, getShelfProducts } from "@/features/catalog/queries";
+import { toJsonLd } from "@/lib/text";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -14,20 +15,23 @@ const jsonLd = {
   url: site.url,
   inLanguage: "az",
   description: site.description,
+  potentialAction: {
+    "@type": "SearchAction",
+    target: `${site.url}/axtaris?q={search_term_string}`,
+    "query-input": "required name=search_term_string",
+  },
 };
 
 export default async function HomePage() {
-  const [categories, products] = await Promise.all([getCategoryTree(), getShelfProducts()]);
+  const [shelf, deals, bestSellers] = await Promise.all([getShelfProducts(), getDailyDeals(new Date()), getBestSellers()]);
 
   return (
-    <main id="mezmun">
-      <script
-        type="application/ld+json"
-        // "<" kodlanır ki, mətn <script> teqini bağlaya bilməsin (XSS)
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
-      <Hero products={products} />
-      <CategoryOverview categories={categories} />
+    <main id="mezmun" className="pb-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(jsonLd) }} />
+      <Hero products={shelf} />
+      <CategoryCarousel />
+      <ProductCarousel title="Günün endirimləri" products={deals} moreHref="/kataloq?endirim=1" />
+      <ProductCarousel title="Çox satılanlar" products={bestSellers} moreHref="/kataloq" />
     </main>
   );
 }

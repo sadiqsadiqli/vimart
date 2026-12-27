@@ -43,8 +43,9 @@ npm run dev        # http://localhost:3000
 
 1. Vercel-də **Add New → Project** ilə bu repozitoriyanı seçin.
 2. Layihənin **Storage** bölməsində Neon (pulsuz plan) bazası yaradıb qoşun. `DATABASE_URL` özü əlavə olunur.
-3. **Environment Variables** bölməsində `AUTH_SECRET` əlavə edin (`openssl rand -base64 32`).
-4. Yenidən deploy edin. Cədvəllər və demo məlumatları `vercel-build` əmri ilə avtomatik yaranır.
+3. Yenidən deploy edin. Cədvəllər və demo məlumatları `vercel-build` əmri ilə avtomatik yaranır.
+
+`AUTH_SECRET` verilməsə, Vercel-də baza ünvanından törədilir. Real layihədə onu ayrıca təyin edin (`openssl rand -base64 32`).
 
 ## Demonu sınamaq
 

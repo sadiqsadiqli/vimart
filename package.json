@@ -21,7 +21,8 @@
     "db:studio": "prisma studio",
     "setup": "prisma generate && prisma migrate deploy && tsx prisma/seed/index.ts",
     "images": "tsx scripts/build-images.ts",
-    "vercel-build": "npm run setup && next build"
+    "vercel-build": "npm run setup && next build",
+    "test:db": "tsx --conditions=react-server --test --test-concurrency=1 tests/db/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/geologica": "^6.0.1",
@@ -32,13 +33,15 @@
     "dotenv": "^18.0.10",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "next-auth": "^5.0.0-beta.32",
     "pg": "^8.23.1",
     "radix-ui": "^1.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

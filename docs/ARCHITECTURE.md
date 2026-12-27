@@ -21,17 +21,17 @@ vimart/
 │   │   │   ├── kataloq/                  # bütün məhsullar və endirimlər
 │   │   │   ├── mehsul/[slug]/            # məhsul səhifəsi
 │   │   │   ├── axtaris/                  # axtarış nəticələri
-│   │   │   ├── sebet/                    # (M4) hazırda yer tutucu
-│   │   │   ├── sifaris/                  # (M4) rəsmiləşdirmə və izləmə
-│   │   │   └── hesab/                    # (M4) profil, ünvanlar, sifarişlər
-│   │   ├── (auth)/giris/        # (M4) telefon + OTP
+│   │   │   ├── sebet/                    #
+│   │   │   ├── sifaris/                  # rəsmiləşdirmə və izləmə
+│   │   │   └── hesab/                    # profil, ünvanlar, sifarişlər
+│   │   ├── (shop)/giris/        # telefon + OTP
 │   │   ├── admin/               # (M5) admin və menecer
 │   │   ├── kuryer/              # (M5) kuryerin sifarişləri
 │   │   └── api/
 │   │       ├── health/
 │   │       ├── search/                   # axtarış təklifləri
-│   │       ├── auth/                     # (M4)
-│   │       └── payments/webhook/[provider]/  # (M4)
+│   │       ├── auth/                     # Auth.js
+│   │       └── payments/webhook/[provider]/  # ödəniş bildirişləri
 │   ├── components/
 │   │   ├── ui/                  # Shadcn/UI
 │   │   ├── layout/              # header, footer, menyu, müəllif qeydi
@@ -97,7 +97,7 @@ Real xidmətlərin yerinə pulsuz və açarsız işləyən variantlar seçilib. 
 
 - **SQL injection:** sorğular Prisma ilə parametrlidir, xam SQL yalnız `$queryRaw` şablonu ilə yazılır.
 - **XSS:** React mətni özü ekranlaşdırır, istifadəçi mətni HTML kimi çıxarılmır.
-- **CSRF:** dəyişikliklər Server Action-larla (Origin yoxlaması) və `SameSite` cookie ilə gedəcək (M4).
+- **CSRF:** dəyişikliklər Server Action-larla (Origin yoxlaması) və `SameSite` cookie ilə gedir.
 - **Kart məlumatı** bazaya heç vaxt yazılmır, OTP kodunun yalnız heşi saxlanılır.
 - Təhlükəsizlik başlıqları `next.config.ts` faylındadır.
 
@@ -124,3 +124,28 @@ Rənglər `src/app/globals.css` faylında, Shadcn/UI adları ilə saxlanılır.
 - **Meilisearch-ə keçid:** yalnız `searchProductIds()` əvəzlənir, o, uyğunluq sırası ilə məhsul id-ləri qaytarır.
 - **Hesablanmış sahələr** (`minPrice`, `hasDiscount`, `inStock`) `summarizeVariants()` ilə yenilənir.
 - **SEO:** hər səhifədə canonical, `Product` və `BreadcrumbList` işarələməsi, `sitemap.xml`. Demo olduğu üçün sayt `noindex`-dir və nümunə rəylər `aggregateRating` kimi verilmir.
+
+## Səbət və sifariş
+
+- **Səbət** bazadadır. Qonağınkı `httpOnly` cookie-dəki tokenə, daxil olmuş istifadəçininki hesabına bağlıdır. Girişdə ikisi birləşir. Zustand yalnız header-dəki say və bildiriş üçündür.
+- **Sifariş** bir tranzaksiyadır (`src/features/orders/service.ts`): səbət boşalır, stok şərtli azalır, sifariş və stok hərəkəti yazılır. Biri alınmasa, heç biri yazılmır.
+- Son məhsulu eyni anda bir alıcı ala bilir, iki dəfə basılan düymə bir sifariş yaradır, müştərinin gördüyü məbləğ dəyişibsə, sifariş yaradılmır.
+- Onlayn ödəniş 30 dəqiqə gözlənilir, sonra sifariş ləğv olunur və stok qayıdır.
+
+## Ödəniş
+
+```mermaid
+sequenceDiagram
+  Müştəri->>VIMART: Sifarişi təsdiqlə
+  VIMART->>Şlüz: createSession
+  Şlüz-->>Müştəri: ödəniş səhifəsi
+  Şlüz->>VIMART: POST /api/payments/webhook/[provider] (imzalı)
+  VIMART->>VIMART: imza, təkrar, məbləğ yoxlaması
+  Müştəri->>VIMART: /sifaris/[token]
+```
+
+Yeni bank qoşmaq: `PaymentGateway` interfeysi ilə adapter yazın (`src/features/payments/types.ts`) və `registry.ts`-də qeyd edin. Sifariş və webhook kodu dəyişmir.
+
+## Giriş
+
+Telefon + 6 rəqəmli kod (Auth.js Credentials). Kod 5 dəqiqə, 5 cəhd və bir istifadə üçündür, bazada yalnız HMAC heşi saxlanılır. Demoda kod ekranda göründüyü üçün işçi rolları bu yolla daxil ola bilmir. Real SMS üçün `src/features/auth/sms.ts` dəyişdirilir.

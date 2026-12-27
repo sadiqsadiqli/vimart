@@ -15,6 +15,7 @@ jobs:
         options: --health-cmd "pg_isready -U vimart" --health-interval 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://vimart:vimart@localhost:5432/vimart
+      AUTH_SECRET: yalniz-ci-testleri-ucun
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,4 +24,5 @@ jobs:
       - run: npm run setup
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:db
       - run: npm run build

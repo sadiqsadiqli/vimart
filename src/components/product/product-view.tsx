@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { AddToCart } from "@/components/cart/add-to-cart";
 import type { ProductDetail } from "@/features/catalog/queries";
 import { sizeGroupName, sizeLabel, variantForColor } from "@/features/catalog/variants";
 import { discountPercent } from "@/lib/money";
@@ -15,15 +15,15 @@ type Props = { product: Pick<ProductDetail, "name" | "images" | "variants">; ini
 /** Qalereya və variant seçimi. Seçim ünvana yazılır (?variant=SKU) ki, link paylaşıla bilsin. */
 export function ProductView({ product, initialSku, header, children }: Props) {
   const { variants, images } = product;
-  const [selected, setSelected] = useState<Variant | undefined>(
-    () => variants.find((v) => v.sku === initialSku) ?? variants.find((v) => v.stock > 0) ?? variants[0],
-  );
+  const [selectedSku, setSelectedSku] = useState(initialSku ?? variants.find((v) => v.stock > 0)?.sku);
+  // Stok serverdən yenilənə bilər, ona görə vəziyyətdə variantın özü yox, kodu saxlanılır
+  const selected: Variant | undefined = variants.find((v) => v.sku === selectedSku) ?? variants[0];
   const [imageIndex, setImageIndex] = useState(0);
   if (!selected) return null;
 
   const select = (variant: Variant) => {
     if (variant.color !== selected.color) setImageIndex(0);
-    setSelected(variant);
+    setSelectedSku(variant.sku);
     window.history.replaceState(null, "", `?variant=${encodeURIComponent(variant.sku)}`);
   };
 
@@ -90,11 +90,14 @@ export function ProductView({ product, initialSku, header, children }: Props) {
 
         <StockStatus stock={selected.stock} lowStockAt={selected.lowStockAt} />
 
-        {/* Səbət 4-cü mərhələdə qoşulacaq */}
-        <Button size="lg" disabled aria-describedby="sebet-qeyd" className="mt-5 w-full sm:w-auto sm:min-w-64">
-          Səbətə at
-        </Button>
-        <p id="sebet-qeyd" className="mt-2 text-sm text-muted-foreground">Səbət hazırlanır, tezliklə açılacaq.</p>
+        <AddToCart
+          key={selected.id}
+          variantId={selected.id}
+          stock={selected.stock}
+          name={product.name}
+          label={[selected.color, sizeLabel(selected)].filter(Boolean).join(", ")}
+          image={gallery[0]?.url ?? null}
+        />
         {children}
         <p className="mt-6 text-sm text-muted-foreground">Məhsul kodu: {selected.sku}</p>
       </div>
